@@ -18,7 +18,7 @@ func appVersion() string {
 	if version != "" {
 		return version
 	}
-	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" { // go install …@v1.2.3
+	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" && bi.Main.Version != "(devel)" { // go install …@v1.2.3
 		return bi.Main.Version
 	}
 	return "dev"

@@ -13,6 +13,8 @@ license: AGPL-3.0-only
 contents:
   - src: dist/windows_windows_amd64_v1/pbstui-amd64.exe
     dst: /Program Files/pbstui/pbstui.exe
+  - src: packaging/pbstui.cmd
+    dst: /Program Files/pbstui/pbstui.cmd
   - src: LICENSE
     dst: /Program Files/pbstui/LICENSE.txt
     type: license
@@ -26,8 +28,12 @@ msi:
   install_dir: pbstui
   # Pinned so renaming the product or vendor still upgrades old installs.
   upgrade_code: "{92729FFC-A31E-4354-A9A4-97482461CE99}"
-  # Go binaries carry no version resource.
-  file_versions:
-    /Program Files/pbstui/pbstui.exe: ""
+  # Start menu entry; a console program opens in the default terminal.
+  shortcuts:
+    - name: PBSTUI
+      target: /Program Files/pbstui/pbstui.cmd
+      description: Interactive TUI for Proxmox Backup Server
+      # The exe carries the icon (go-winres, see .goreleaser.yaml).
+      icon: dist/windows_windows_amd64_v1/pbstui-amd64.exe
   upgrade:
     allow_same_version: true # 1.2.3-rc1 -> 1.2.3

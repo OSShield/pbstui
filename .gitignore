@@ -37,3 +37,6 @@ go.work.sum
 
 # goreleaser output
 dist/
+
+# go-winres output (goreleaser before hook)
+*.syso

@@ -4,6 +4,8 @@ project_name: pbstui
 before:
   hooks:
     - go mod tidy
+    # Windows icon and version info, linked into the Windows builds.
+    - go run github.com/tc-hib/go-winres@v0.3.3 simply --arch amd64,arm64 --icon packaging/pbstui.ico --manifest cli --product-name pbstui --file-description "Terminal UI for Proxmox Backup Server" --original-filename pbstui.exe --product-version {{ .Major }}.{{ .Minor }}.{{ .Patch }}.0 --file-version {{ .Major }}.{{ .Minor }}.{{ .Patch }}.0
 
 builds:
   - id: pbstui

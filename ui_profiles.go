@@ -8,11 +8,12 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 )
 
 func newProfilesScreen(a *app) *listScreen {
 	s := &listScreen{name: "profiles", keys: "enter connect · a add · e edit · d delete · q quit",
-		header: func() string { return styleDim.Render("pbstui " + appVersion()) }}
+		header: func() string { return startBanner(a) }}
 	s.onKey = func(a *app, it item, ok bool, key string) tea.Cmd {
 		switch key {
 		case "q":
@@ -46,6 +47,18 @@ func newProfilesScreen(a *app) *listScreen {
 	}
 	refreshProfiles(a, s)
 	return s
+}
+
+// startBanner is the start page's header: the logo, name and version, or
+// one line on short terminals.
+func startBanner(a *app) string {
+	if a.h < 24 {
+		return brand() + " " + styleDim.Render(appVersion())
+	}
+	info := lipgloss.JoinVertical(lipgloss.Left, "", "", "",
+		lipgloss.NewStyle().Bold(true).Render("pbstui")+" "+styleDim.Render(appVersion()),
+		styleDim.Render("Terminal UI for restoring files from Proxmox Backup Server"))
+	return lipgloss.JoinHorizontal(lipgloss.Top, logo(), "   ", info) + "\n"
 }
 
 // refreshProfiles syncs the profile list with the config.

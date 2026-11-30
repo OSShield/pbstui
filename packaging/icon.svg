@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- pbstui: back/restore chevron and a terminal cursor. -->
+  <rect width="512" height="512" rx="112" fill="#16181D"/>
+  <polyline points="222,160 126,256 222,352" fill="none" stroke="#F2F0EA" stroke-width="46" stroke-linecap="square" stroke-linejoin="miter"/>
+  <rect x="262" y="329" width="128" height="46" fill="#E57000"/>
+</svg>

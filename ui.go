@@ -20,7 +20,42 @@ var (
 	styleMark   = lipgloss.NewStyle().Foreground(lipgloss.Color("11"))
 	styleErr    = lipgloss.NewStyle().Foreground(lipgloss.Color("9"))
 	styleStatus = lipgloss.NewStyle().Foreground(lipgloss.Color("10"))
+	styleAccent = lipgloss.NewStyle().Foreground(lipgloss.Color("208")).Bold(true) // the icon's cursor
 )
+
+// brand is the inline mark: the icon's chevron and cursor, then the name.
+func brand() string {
+	return styleTitle.Render("<") + styleAccent.Render("_") + styleTitle.Render(" pbstui")
+}
+
+// logoArt is the app icon (packaging/icon.svg) in block characters, one █
+// pair per grid square; "######" marks the cursor.
+const logoArt = `╭────────────────────╮
+│                    │
+│      ██            │
+│    ██              │
+│  ██                │
+│    ██              │
+│      ██  ######    │
+│                    │
+╰────────────────────╯`
+
+// logo renders logoArt on the icon's dark tile, so it reads on light and
+// dark terminals alike.
+func logo() string {
+	tile := lipgloss.NewStyle().Background(lipgloss.Color("#16181D")).Foreground(lipgloss.Color("#F2F0EA"))
+	cursor := tile.Foreground(lipgloss.Color("208"))
+	var lines []string
+	for _, l := range strings.Split(logoArt, "\n") {
+		before, after, ok := strings.Cut(l, "######")
+		if ok {
+			lines = append(lines, tile.Render(before)+cursor.Render("██████")+tile.Render(after))
+		} else {
+			lines = append(lines, tile.Render(l))
+		}
+	}
+	return strings.Join(lines, "\n")
+}
 
 // screen is one level of the UI stack.
 type screen interface {
@@ -152,7 +187,7 @@ func (a *app) View() tea.View {
 		crumbs = append(crumbs, s.title())
 	}
 	var b strings.Builder
-	b.WriteString(styleTitle.Render("pbstui") + styleDim.Render(" › ") + strings.Join(crumbs, styleDim.Render(" › ")) + "\n\n")
+	b.WriteString(brand() + styleDim.Render(" › ") + strings.Join(crumbs, styleDim.Render(" › ")) + "\n\n")
 	body := a.top().view(a)
 	b.WriteString(body)
 	if pad := a.bodyHeight() - strings.Count(body, "\n") - 1; pad > 0 {
