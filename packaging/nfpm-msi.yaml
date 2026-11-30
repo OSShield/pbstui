@@ -1,5 +1,5 @@
 # Windows MSI, built by nFPM from a goreleaser build hook 
-#   VERSION=1.2.3 nfpm package -f packaging/nfpm-msi.yaml -p msi -t dist/pbstui-amd64.msi
+#   VERSION=1.2.3 EXE=path/to/pbstui.exe nfpm package -f packaging/nfpm-msi.yaml -p msi -t pbstui-1.2.3-amd64.msi
 name: pbstui
 arch: amd64
 platform: windows
@@ -11,10 +11,9 @@ homepage: https://github.com/osshield/pbstui
 license: AGPL-3.0-only
 
 contents:
-  - src: dist/windows_windows_amd64_v1/pbstui-amd64.exe
+  - src: ${EXE} # pbstui-<version>-<arch>.exe, installed under a fixed name
     dst: /Program Files/pbstui/pbstui.exe
-  - src: packaging/pbstui.cmd
-    dst: /Program Files/pbstui/pbstui.cmd
+    expand: true
   - src: LICENSE
     dst: /Program Files/pbstui/LICENSE.txt
     type: license
@@ -29,11 +28,12 @@ msi:
   # Pinned so renaming the product or vendor still upgrades old installs.
   upgrade_code: "{92729FFC-A31E-4354-A9A4-97482461CE99}"
   # Start menu entry; a console program opens in the default terminal.
+  # Started in the install folder, pbstui moves to the home folder itself.
   shortcuts:
     - name: PBSTUI
-      target: /Program Files/pbstui/pbstui.cmd
+      target: /Program Files/pbstui/pbstui.exe
       description: Interactive TUI for Proxmox Backup Server
-      # The exe carries the icon (go-winres, see .goreleaser.yaml).
-      icon: dist/windows_windows_amd64_v1/pbstui-amd64.exe
+      # The exe's own icon (go-winres, see .goreleaser.yaml).
+      icon: ${EXE}
   upgrade:
     allow_same_version: true # 1.2.3-rc1 -> 1.2.3

@@ -19,7 +19,7 @@ builds:
   
   - id: windows
     main: .
-    binary: pbstui-{{ .Arch }}
+    binary: pbstui-{{ .Version }}-{{ .Arch }}
     env: [ CGO_ENABLED=0 ]
     goos: [ windows ]
     goarch: [ amd64 ]
@@ -30,9 +30,9 @@ builds:
       post:
         - ossign -t auto {{ .Path }}
         # MSI installer around the signed binary (nFPM, see packaging/).
-        - cmd: go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0 package -f packaging/nfpm-msi.yaml -p msi -t dist/pbstui-{{ .Arch }}.msi
-          env: [ "VERSION={{ .Version }}" ]
-        - ossign -t auto dist/pbstui-{{ .Arch }}.msi
+        - cmd: go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0 package -f packaging/nfpm-msi.yaml -p msi -t dist/pbstui-{{ .Version }}-{{ .Arch }}.msi
+          env: [ "VERSION={{ .Version }}", "EXE={{ .Path }}" ]
+        - ossign -t auto dist/pbstui-{{ .Version }}-{{ .Arch }}.msi
 
 archives:
   - id: pbstui
