@@ -17,12 +17,20 @@ builds:
   
   - id: windows
     main: .
-    binary: pbstui
+    binary: pbstui-{{ .Arch }}
     env: [ CGO_ENABLED=0 ]
     goos: [ windows ]
     goarch: [ amd64 ]
     ldflags:
       - -s -w -X main.version={{.Version}}
+    # Signs in place, before archiving; no separate signature artifact.
+    hooks:
+      post:
+        - ossign -t auto {{ .Path }}
+        # MSI installer around the signed binary (nFPM, see packaging/).
+        - cmd: go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0 package -f packaging/nfpm-msi.yaml -p msi -t dist/pbstui-{{ .Arch }}.msi
+          env: [ "VERSION={{ .Version }}" ]
+        - ossign -t auto dist/pbstui-{{ .Arch }}.msi
 
 archives:
   - id: pbstui
@@ -33,7 +41,7 @@ archives:
       - README.md
   
   - id: windows-archive
-    ids: [ windows-signed ]
+    ids: [ windows ]
     formats: [ zip ]
     files:
       - LICENSE
@@ -52,16 +60,6 @@ nfpms:
     formats: [ deb, apk, rpm ]
     bindir: /usr/bin
 
-  - id: windows-packages
-    ids: [ windows-signed ]
-    package_name: pbstui
-    homepage: https://github.com/osshield/pbstui
-    vendor: OSShield
-    maintainer: OSShield
-    file_name_template: "{{ .ConventionalFileName }}"
-    description: "pbstui - interactive TUI for Proxmox Backup Server"
-    formats: [ msix ]
-
 
 # The Dockerfile copies the binaries built above.
 dockers_v2:
@@ -74,6 +72,8 @@ dockers_v2:
 
 checksum:
   name_template: checksums.txt
+  extra_files:
+    - glob: dist/*.msi
 
 changelog:
   use: github
@@ -84,18 +84,9 @@ changelog:
 release:
   draft: false
   prerelease: auto
-
-binary_signs:
-  - id: windows-signed
-    ids:
-      - windows
-      - windows-packages
-    cmd: ossign
-    signature: "${artifact}"
-    args:
-      - "-t"
-      - "auto"
-      - ${artifact}
+  extra_files:
+    - glob: dist/*.msi
+    - glob: dist/windows_windows_*/pbstui-*.exe
 
 uploads:
   - name: debian

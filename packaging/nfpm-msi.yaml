@@ -1,0 +1,33 @@
+# Windows MSI, built by nFPM from a goreleaser build hook 
+#   VERSION=1.2.3 nfpm package -f packaging/nfpm-msi.yaml -p msi -t dist/pbstui-amd64.msi
+name: pbstui
+arch: amd64
+platform: windows
+version: ${VERSION}
+description: Interactive TUI for Proxmox Backup Server
+vendor: OSShield
+maintainer: OSShield
+homepage: https://github.com/osshield/pbstui
+license: AGPL-3.0-only
+
+contents:
+  - src: dist/windows_windows_amd64_v1/pbstui-amd64.exe
+    dst: /Program Files/pbstui/pbstui.exe
+  - src: LICENSE
+    dst: /Program Files/pbstui/LICENSE.txt
+    type: license
+
+# nFPM has no PATH setting for MSI: these add/remove the install folder.
+scripts:
+  postinstall: packaging/msi-postinstall.ps1
+  preremove: packaging/msi-preremove.ps1
+
+msi:
+  install_dir: pbstui
+  # Pinned so renaming the product or vendor still upgrades old installs.
+  upgrade_code: "{92729FFC-A31E-4354-A9A4-97482461CE99}"
+  # Go binaries carry no version resource.
+  file_versions:
+    /Program Files/pbstui/pbstui.exe: ""
+  upgrade:
+    allow_same_version: true # 1.2.3-rc1 -> 1.2.3
