@@ -1,0 +1,83 @@
+version: 2
+project_name: pbstui
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: pbstui
+    main: .
+    binary: pbstui
+    env: [CGO_ENABLED=0]
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    ldflags:
+      - -s -w -X main.version={{.Version}}
+
+archives:
+  - id: pbstui
+    ids: [pbstui]
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE
+      - README.md
+
+nfpms:
+  - id: pbstui-packages
+    ids: [pbstui]
+    package_name: pbstui
+    file_name_template: "{{ .ConventionalFileName }}"
+    description: "pbstui - interactive TUI for Proxmox Backup Server"
+    homepage: https://github.com/osshield/pbstui
+    vendor: OSShield
+    maintainer: OSShield
+    license: AGPL-3.0-only
+    formats: [deb, apk]
+    bindir: /usr/bin
+
+# The Dockerfile copies the binaries built above.
+dockers_v2:
+  - id: pbstui
+    ids: [pbstui]
+    dockerfile: Dockerfile
+    images: [cr.osshield.eu/pbstui]
+    tags: ["{{ .Tag }}", latest]
+    platforms: [linux/amd64, linux/arm64]
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  use: github
+  sort: asc
+  filters:
+    exclude: ["^docs:", "^chore:", "^ci:"]
+
+release:
+  draft: false
+  prerelease: auto
+
+uploads:
+  - name: debian
+    ids: [pbstui-packages]
+    method: PUT
+    exts: [deb]
+    mode: archive
+    target: https://deb.ossign.org/upload?dist=all&component=main
+    custom_artifact_name: true
+    custom_headers:
+      Authorization: "Bearer {{ .Env.REPO_TOKEN }}"
+
+  - name: alpine
+    ids: [pbstui-packages]
+    method: PUT
+    exts: [apk]
+    mode: archive
+    target: https://alpine.ossign.org/upload?repo=all
+    custom_artifact_name: true
+    custom_headers:
+      Authorization: "Bearer {{ .Env.REPO_TOKEN }}"

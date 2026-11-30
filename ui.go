@@ -56,7 +56,12 @@ func newApp(cfgPath string, cfg *Config) *app {
 	return a
 }
 
-func (a *app) Init() tea.Cmd { return nil }
+func (a *app) Init() tea.Cmd {
+	if !keyringOK() && vaultExists() {
+		return vaultForm(a, func(*app) tea.Cmd { return nil })
+	}
+	return nil
+}
 
 func (a *app) top() screen { return a.stack[len(a.stack)-1] }
 
@@ -273,10 +278,59 @@ type listScreen struct {
 	mark       func(item) bool
 	onKey      func(a *app, it item, ok bool, key string) tea.Cmd
 	onClose    func()
+
+	searching bool
+	query     string
 }
 
 func (s *listScreen) title() string { return s.name }
-func (s *listScreen) help() string  { return "↑/↓ move · esc back · " + s.keys }
+func (s *listScreen) help() string {
+	if s.searching {
+		return "type to search · ↑/↓ prev/next match · enter open · esc done"
+	}
+	return "↑/↓ move · / search · esc back · " + s.keys
+}
+
+// find moves the cursor to the next item from `from` (stepping dir, wrapping)
+// whose label contains the query, ignoring case.
+func (s *listScreen) find(from, dir int) {
+	q, n := strings.ToLower(s.query), len(s.items)
+	for i := range n {
+		j := ((from+dir*i)%n + n) % n
+		if strings.Contains(strings.ToLower(s.items[j].label), q) {
+			s.cur = j
+			return
+		}
+	}
+}
+
+// search handles a key while searching; it reports whether the key was used.
+func (s *listScreen) search(k tea.KeyPressMsg) bool {
+	switch k.String() {
+	case "esc":
+		s.searching = false
+	case "enter":
+		s.searching = false
+		return false // open the match
+	case "down", "tab":
+		s.find(s.cur+1, 1)
+	case "up", "shift+tab":
+		s.find(s.cur-1, -1)
+	case "backspace":
+		if s.query == "" {
+			s.searching = false
+		}
+		r := []rune(s.query)
+		s.query = string(r[:max(len(r)-1, 0)])
+		s.find(s.cur, 1)
+	default:
+		if k.Text != "" {
+			s.query += k.Text
+			s.find(s.cur, 1)
+		}
+	}
+	return true
+}
 func (s *listScreen) close() {
 	if s.onClose != nil {
 		s.onClose()
@@ -286,6 +340,13 @@ func (s *listScreen) close() {
 func (s *listScreen) update(a *app, msg tea.Msg) tea.Cmd {
 	k, ok := msg.(tea.KeyPressMsg)
 	if !ok {
+		return nil
+	}
+	if s.searching && s.search(k) {
+		return nil
+	}
+	if k.String() == "/" {
+		s.searching, s.query = true, ""
 		return nil
 	}
 	if s.key(k.String(), a.bodyHeight()-2) {
@@ -303,6 +364,9 @@ func (s *listScreen) view(a *app) string {
 	head := ""
 	if s.header != nil {
 		head = s.header() + "\n"
+	}
+	if s.searching {
+		head += styleTitle.Render("/") + s.query + "█\n"
 	}
 	return head + s.render(a.w, a.bodyHeight()-strings.Count(head, "\n"), s.mark)
 }

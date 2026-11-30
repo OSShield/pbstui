@@ -11,7 +11,8 @@ import (
 )
 
 func newProfilesScreen(a *app) *listScreen {
-	s := &listScreen{name: "profiles", keys: "enter connect · a add · e edit · d delete · q quit"}
+	s := &listScreen{name: "profiles", keys: "enter connect · a add · e edit · d delete · q quit",
+		header: func() string { return styleDim.Render("pbstui " + appVersion()) }}
 	s.onKey = func(a *app, it item, ok bool, key string) tea.Cmd {
 		switch key {
 		case "q":
@@ -75,7 +76,7 @@ func profileForm(a *app, s *listScreen, p Profile, editing bool) *formScreen {
 		authField,
 		newField("Token ID", p.User, "user@pbs!tokenname", false),
 		newField("User", p.User, "user@pam", false),
-		newField("Secret", "", "stored in the OS keyring; empty: keep / ask", true),
+		newField("Secret", "", "stored in the keyring or ~/.pbstui.db; empty: keep / ask", true),
 		newField("OpenID realm", p.Realm, "realm name", false),
 		newField("Redirect URL", p.OIDCRedirect, defaultOIDCRedirect, false),
 		newField("Datastore", p.Datastore, "optional: start in this datastore", false),
@@ -123,17 +124,15 @@ func profileForm(a *app, s *listScreen, p Profile, editing bool) *formScreen {
 		} else {
 			a.cfg.Profiles = append(a.cfg.Profiles, q)
 		}
-		if secret := f.fields[5].input.Value(); secret != "" && (q.Auth == "token" || q.Auth == "password") {
-			if err := secretSet(q.Name, secretLogin, secret); err != nil {
-				a.fail(fmt.Errorf("keyring unavailable, the secret will be asked on connect: %w", err))
-			}
-		}
 		if err := a.cfg.save(a.cfgPath); err != nil {
 			a.fail(err)
 			return nil
 		}
 		a.popScreen(f)
 		refreshProfiles(a, s)
+		if secret := f.fields[5].input.Value(); secret != "" && (q.Auth == "token" || q.Auth == "password") {
+			return storeSecret(a, q.Name, secretLogin, secret, func(*app) tea.Cmd { return nil })
+		}
 		return nil
 	}
 	return f

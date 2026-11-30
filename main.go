@@ -6,9 +6,23 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"runtime/debug"
 
 	tea "charm.land/bubbletea/v2"
 )
+
+// version is set at release: -ldflags "-X main.version=1.2.3".
+var version string
+
+func appVersion() string {
+	if version != "" {
+		return version
+	}
+	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" { // go install …@v1.2.3
+		return bi.Main.Version
+	}
+	return "dev"
+}
 
 func main() {
 	cfgPath := flag.String("config", defaultConfigPath(), "config file")

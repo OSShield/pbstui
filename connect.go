@@ -122,24 +122,71 @@ func probeTLS(rawURL string) (string, error) {
 }
 
 // withSecret hands a stored secret to then, or prompts for it (offering to
-// store it in the keyring).
+// store it).
 func withSecret(a *app, profile, kind, label string, then func(a *app, secret string) tea.Cmd) tea.Cmd {
 	if v, err := secretGet(profile, kind); err == nil {
 		return then(a, v)
 	}
+	where := "keyring"
+	if !keyringOK() {
+		where = vaultPath
+	}
 	f := &formScreen{name: strings.ToLower(label), fields: []*field{
 		newField(label, "", "", true),
-		optionField("Remember in keyring", []string{"no", "yes"}, "no"),
+		optionField("Remember in "+where, []string{"no", "yes"}, "no"),
 	}}
 	f.submit = func(a *app, f *formScreen) tea.Cmd {
 		v := f.fields[0].input.Value()
 		a.popScreen(f)
+		next := func(a *app) tea.Cmd { return then(a, v) }
 		if f.fields[1].value() == "yes" {
-			if err := secretSet(profile, kind, v); err != nil {
-				a.fail(fmt.Errorf("keyring: %w", err))
-			}
+			return storeSecret(a, profile, kind, v, next)
 		}
-		return then(a, v)
+		return next(a)
+	}
+	return a.push(f)
+}
+
+// storeSecret saves a secret, first asking for the file store's password if
+// the keyring is unavailable and the store is locked, then continues.
+func storeSecret(a *app, profile, kind, value string, then func(a *app) tea.Cmd) tea.Cmd {
+	err := secretSet(profile, kind, value)
+	if errors.Is(err, errVaultLocked) {
+		return vaultForm(a, func(a *app) tea.Cmd {
+			a.fail(secretSet(profile, kind, value))
+			return then(a)
+		})
+	}
+	if err != nil {
+		a.fail(fmt.Errorf("storing secret: %w", err))
+	}
+	return then(a)
+}
+
+// vaultForm unlocks (or creates) the encrypted file store used when the OS
+// keyring is unavailable.
+func vaultForm(a *app, then func(a *app) tea.Cmd) tea.Cmd {
+	creating := !vaultExists()
+	f := &formScreen{name: "secret store", fields: []*field{newField("Password", "", "", true)}}
+	if creating {
+		f.note = "The OS keyring is unavailable. Choose a password to store secrets encrypted in " + vaultPath + "."
+		f.fields = append(f.fields, newField("Repeat", "", "", true))
+	} else {
+		f.note = "The OS keyring is unavailable. Enter the password of " + vaultPath +
+			" to use the secrets stored there (esc: skip, secrets are asked on connect)."
+	}
+	f.submit = func(a *app, f *formScreen) tea.Cmd {
+		pass := f.fields[0].input.Value()
+		if creating && pass != f.fields[1].input.Value() {
+			a.fail(errors.New("passwords differ"))
+			return nil
+		}
+		if err := vaultUnlock(pass); err != nil {
+			a.fail(err)
+			return nil
+		}
+		a.popScreen(f)
+		return then(a)
 	}
 	return a.push(f)
 }
